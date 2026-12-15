@@ -1,0 +1,19 @@
+{
+  "name": "MyRinggit — Personal Income, Expense & Cloud Sync",
+  "short_name": "MyRinggit",
+  "description": "Offline-first personal income & expense tracker in RM with customizable quick shortcuts, Google Sign-In, and Firebase Firestore sync.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyRinggit" />
+  <title>MyRinggit — Personal Income, Expense & Cloud Sync PWA</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center font-extrabold text-slate-950 text-lg shadow-sm">
+          RM
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-lg tracking-tight leading-none">MyRinggit</h1>
+            <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="syncText">Local Mode</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Offline-First Personal Income, Expense & Multi-Device Sync</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Month Selector -->
+        <input type="month" id="monthFilter"
+          class="bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+
+        <!-- Install PWA Button (hidden unless prompt available) -->
+        <button id="installBtn" onclick="installPWA()"
+          class="hidden items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+          <span>Install App</span>
+        </button>
+
+        <!-- Firebase Auth / Setup Controls -->
+        <button id="setupCloudBtn" onclick="openConfigModal()"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+          Cloud Setup
+        </button>
+
+        <button id="signInBtn" onclick="signInWithGoogle()"
+          class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm px-3.5 py-1.5 rounded-lg transition shadow-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/></svg>
+          <span>Sign In</span>
+        </button>
+
+        <div id="userProfile" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 rounded-lg pl-2 pr-1.5 py-1">
+          <img id="userAvatar" src="" alt="User" class="w-6 h-6 rounded-full object-cover" />
+          <span id="userName" class="text-xs font-medium text-slate-200 max-w-[90px] truncate hidden md:inline"></span>
+          <button onclick="signOutUser()" title="Sign Out"
+            class="text-xs text-slate-400 hover:text-rose-400 px-1.5 py-0.5 rounded transition">
+            Exit
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Offline / Cloud Banner -->
+    <div id="statusBanner" class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+      <div class="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm text-slate-600">
+        <span class="text-emerald-600 font-bold text-base">●</span>
+        <span id="bannerMessage">Running in <strong>Offline Local Storage Mode</strong>. Click <strong>Cloud Setup</strong> to paste your Firebase config and sync your records & shortcuts across devices.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="exportCSV()" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition">Export CSV</button>
+        <button onclick="exportJSON()" class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition">Backup JSON</button>
+        <label class="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition cursor-pointer">
+          Import JSON
+          <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Top KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Income</p>
+        <p id="kpiIncome" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">+ RM 0.00</p>
+        <p id="kpiIncomeCount" class="text-xs text-slate-500 mt-1">0 income entries</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Expenses</p>
+        <p id="kpiSpent" class="text-2xl font-extrabold text-rose-600 mt-1 tabular-nums">− RM 0.00</p>
+        <p id="kpiCount" class="text-xs text-slate-500 mt-1">0 expense entries</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Budget Usage</p>
+          <button onclick="editBudget()" class="text-xs text-emerald-600 hover:underline font-medium">Edit</button>
+        </div>
+        <p id="kpiBudget" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">RM 1,500.00</p>
+        <div class="w-full bg-slate-100 h-2 rounded-full mt-2.5 overflow-hidden">
+          <div id="budgetBar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Net Cash Flow</p>
+        <p id="kpiNet" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">RM 0.00</p>
+        <p id="kpiTopChannel" class="text-xs text-slate-500 mt-1 truncate">Top channel: —</p>
+      </div>
+    </section>
+
+    <!-- Main Grid: Form + Analytics -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column: Custom Quick Shortcuts + Record Entry -->
+      <div class="lg:col-span-4 space-y-6">
+
+        <!-- Custom Quick Shortcuts Panel -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-bold text-base text-slate-900">Quick Shortcuts</h2>
+              <p class="text-[11px] text-slate-500">Tap to log instantly or pre-fill form</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="manageShortcutsBtn" onclick="toggleManageShortcuts()"
+                class="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition">
+                Manage
+              </button>
+              <button type="button" onclick="openShortcutModal()"
+                class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition">
+                + Add Shortcut
+              </button>
+            </div>
+          </div>
+
+          <div id="shortcutGrid" class="grid grid-cols-2 gap-2 text-xs"></div>
+        </div>
+
+        <!-- Record Income / Expense Form -->
+        <form id="txForm" onsubmit="handleAddTransaction(event)" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-base text-slate-900">Record Entry</h2>
+            <!-- Income / Expense Segmented Toggle -->
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+              <button type="button" id="btnTypeExpense" onclick="setFormType('expense')"
+                class="px-3 py-1 rounded-lg bg-rose-600 text-white shadow-xs transition">
+                − Expense
+              </button>
+              <button type="button" id="btnTypeIncome" onclick="setFormType('income')"
+                class="px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                + Income
+              </button>
+            </div>
+          </div>
+
+          <input type="hidden" id="txTypeInput" value="expense" />
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Description / Source</label>
+            <input type="text" id="descInput" required placeholder="e.g., Nasi Lemak, Allowance, Dividend"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Amount (RM)</label>
+              <input type="number" id="amountInput" step="0.01" min="0.01" required placeholder="0.00"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <input type="date" id="dateInput" required
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select id="categoryInput"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Channel / Wallet</label>
+              <select id="methodInput"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="TnG eWallet">TnG eWallet</option>
+                <option value="DuitNow / Bank">DuitNow / Bank</option>
+                <option value="GrabPay">GrabPay</option>
+                <option value="Debit / Credit Card">Debit / Credit Card</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button type="submit" id="submitTxBtn"
+              class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition">
+              − Add Expense
+            </button>
+            <button type="button" onclick="saveCurrentFormAsShortcut()" title="Save this entry as a Quick Shortcut"
+              class="px-3 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+              ★ Save Key
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right Column: Charts & Transaction Ledger -->
+      <div class="lg:col-span-8 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <h3 class="font-bold text-sm text-slate-800 mb-3">Expenses by Category</h3>
+            <div class="h-52 relative flex items-center justify-center">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <h3 class="font-bold text-sm text-slate-800 mb-3">Daily Cash Flow (Income vs Expense)</h3>
+            <div class="h-52 relative">
+              <canvas id="dailyChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transaction Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="font-bold text-base text-slate-900">Transactions</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="searchInput" oninput="renderUI()" placeholder="Search..."
+                class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="typeFilter" onchange="renderUI()"
+                class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Types</option>
+                <option value="expense">Expenses Only</option>
+                <option value="income">Income Only</option>
+              </select>
+              <select id="categoryFilter" onchange="renderUI()"
+                class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">All Categories</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-4">Date</th>
+                  <th class="py-3 px-4">Description</th>
+                  <th class="py-3 px-4">Category</th>
+                  <th class="py-3 px-4">Channel</th>
+                  <th class="py-3 px-4 text-right">Amount</th>
+                  <th class="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="emptyState" class="hidden py-10 text-center text-slate-400 text-sm">
+            No transactions found for this month.
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add / Edit Quick Shortcut Modal -->
+  <div id="shortcutModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="shortcutModalTitle" class="font-bold text-lg text-slate-900">New Quick Shortcut</h3>
+        <button onclick="closeShortcutModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+
+      <form onsubmit="handleSaveShortcut(event)" class="space-y-3.5">
+        <input type="hidden" id="editShortcutId" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Entry Type</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="scTypeExpense" onclick="setShortcutModalType('expense')"
+              class="py-2 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-50 text-rose-700 transition">
+              − Expense Key
+            </button>
+            <button type="button" id="scTypeIncome" onclick="setShortcutModalType('income')"
+              class="py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition">
+              + Income Key
+            </button>
+          </div>
+          <input type="hidden" id="scTypeInput" value="expense" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Button Label</label>
+            <input type="text" id="scLabelInput" required placeholder="e.g., Mamak Lunch"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Default Amount (RM)</label>
+            <input type="number" id="scAmountInput" step="0.01" min="0.01" required placeholder="0.00"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Transaction Description</label>
+          <input type="text" id="scDescInput" required placeholder="e.g., Mixed Rice / Mamak"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <select id="scCategoryInput"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Channel / Wallet</label>
+            <select id="scMethodInput"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="TnG eWallet">TnG eWallet</option>
+              <option value="DuitNow / Bank">DuitNow / Bank</option>
+              <option value="GrabPay">GrabPay</option>
+              <option value="Debit / Credit Card">Debit / Credit Card</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tap Behavior</label>
+          <select id="scModeInput"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="instant">⚡ 1-Tap Instant Log (Adds today's entry immediately)</option>
+            <option value="fill">✎ Fill Form First (Lets you adjust amount/date before saving)</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeShortcutModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save Shortcut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Configuration Modal -->
+  <div id="configModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-900">Firebase Cloud Sync Setup</h3>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Paste your <code>firebaseConfig</code> JSON object from <strong>Firebase Console → Project Settings → Your Apps</strong>.
+        Once saved, sign in with Google to sync both your transactions and custom shortcuts across your phone, iPad, and laptop.
+      </p>
+      <textarea id="firebaseConfigInput" rows="7" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "myringgit-app.firebaseapp.com",
+  "projectId": "myringgit-app",
+  "storageBucket": "myringgit-app.firebasestorage.app",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}' class="w-full font-mono text-xs rounded-xl border border-slate-300 p-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+
+      <div id="uidDisplayBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900">
+        <div class="font-semibold">Your Personal Google UID (for Firestore Security Rules):</div>
+        <code id="currentUidText" class="block mt-1 font-mono bg-white px-2 py-1 rounded border border-emerald-200 select-all"></code>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button type="button" onclick="clearFirebaseConfig()" class="text-xs text-rose-600 hover:underline">Reset Config</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeConfigModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Cancel</button>
+          <button type="button" onclick="saveFirebaseConfig()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Save & Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK (v13.5.0) + Application Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+    import {
+      initializeFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy
+    } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+    // Storage Keys
+    const LOCAL_KEY = "myringgit_tx_v3";
+    const SHORTCUTS_KEY = "myringgit_shortcuts_v3";
+    const BUDGET_KEY = "myringgit_budget_v3";
+    const CONFIG_KEY = "myringgit_firebase_config";
+
+    const EXPENSE_CATEGORIES = [
+      "Food & Dining",
+      "Transport & LRT",
+      "Groceries & Essentials",
+      "Study & Books",
+      "Fitness & Health",
+      "Entertainment & Gaming",
+      "Bills & Telco",
+      "Other Expense"
+    ];
+
+    const INCOME_CATEGORIES = [
+      "Allowance / Family",
+      "Salary / Part-Time",
+      "Dividends / Investment",
+      "Side Hustle / Freelance",
+      "Cashback / Refund",
+      "Other Income"
+    ];
+
+    const DEFAULT_SHORTCUTS = [
+      { id: "sc_1", type: "expense", label: "Mamak / Lunch", desc: "Mixed Rice / Mamak", amount: 11.50, category: "Food & Dining", method: "TnG eWallet", mode: "instant" },
+      { id: "sc_2", type: "expense", label: "LRT / MRT", desc: "LRT / MRT Fare", amount: 3.20, category: "Transport & LRT", method: "TnG eWallet", mode: "instant" },
+      { id: "sc_3", type: "expense", label: "Grab Ride", desc: "Grab Short Ride", amount: 9.00, category: "Transport & LRT", method: "GrabPay", mode: "fill" },
+      { id: "sc_4", type: "income", label: "Allowance", desc: "Monthly Allowance", amount: 500.00, category: "Allowance / Family", method: "DuitNow / Bank", mode: "fill" }
+    ];
+
+    let transactions = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+    let shortcuts = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "null") || DEFAULT_SHORTCUTS;
+    let monthlyBudget = parseFloat(localStorage.getItem(BUDGET_KEY) || "1500");
+    let manageShortcutsMode = false;
+
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeTx = null;
+    let unsubscribeShortcuts = null;
+    let deferredInstallPrompt = null;
+    let categoryChartInstance = null;
+    let dailyChartInstance = null;
+
+    // Initialize Dates
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const dd = String(today.getDate()).padStart(2, "0");
+    document.getElementById("dateInput").value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById("monthFilter").value = `${yyyy}-${mm}`;
+
+    // Populate Filter Dropdown
+    const catFilterEl = document.getElementById("categoryFilter");
+    [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = c;
+      catFilterEl.appendChild(opt);
+    });
+
+    // Form Type Toggle (Expense vs Income)
+    window.setFormType = (type) => {
+      document.getElementById("txTypeInput").value = type;
+      const btnExp = document.getElementById("btnTypeExpense");
+      const btnInc = document.getElementById("btnTypeIncome");
+      const submitBtn = document.getElementById("submitTxBtn");
+      const catSelect = document.getElementById("categoryInput");
+
+      if (type === "expense") {
+        btnExp.className = "px-3 py-1 rounded-lg bg-rose-600 text-white shadow-xs transition";
+        btnInc.className = "px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
+        submitBtn.className = "flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition";
+        submitBtn.textContent = "− Add Expense";
+        catSelect.innerHTML = EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      } else {
+        btnInc.className = "px-3 py-1 rounded-lg bg-emerald-600 text-white shadow-xs transition";
+        btnExp.className = "px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
+        submitBtn.className = "flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition";
+        submitBtn.textContent = "+ Add Income";
+        catSelect.innerHTML = INCOME_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      }
+    };
+    setFormType("expense");
+
+    // Register Service Worker for Offline PWA
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(err => console.warn("SW registration skipped:", err));
+      });
+    }
+
+    // PWA Install Prompt
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById("installBtn");
+      btn.classList.remove("hidden");
+      btn.classList.add("inline-flex");
+    });
+
+    window.installPWA = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById("installBtn").classList.add("hidden");
+    };
+
+    // Network Status Indicator
+    function updateOnlineStatus() {
+      const dot = document.getElementById("syncDot");
+      const text = document.getElementById("syncText");
+      if (!navigator.onLine) {
+        dot.className = "w-2 h-2 rounded-full bg-rose-500";
+        text.textContent = currentUser ? "Offline (Queued)" : "Offline Local";
+      } else if (currentUser) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = "Cloud Synced";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        text.textContent = "Local Mode";
+      }
+    }
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+
+    // Initialize Firebase if Config Exists
+    function initFirebaseFromStorage() {
+      const raw = localStorage.getItem(CONFIG_KEY);
+      if (!raw) {
+        updateOnlineStatus();
+        return;
+      }
+      try {
+        const config = JSON.parse(raw);
+        document.getElementById("firebaseConfigInput").value = JSON.stringify(config, null, 2);
+        firebaseApp = initializeApp(config);
+        auth = getAuth(firebaseApp);
+        db = initializeFirestore(firebaseApp, {
+          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        });
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            document.getElementById("signInBtn").classList.add("hidden");
+            const profile = document.getElementById("userProfile");
+            profile.classList.remove("hidden");
+            profile.classList.add("flex");
+            document.getElementById("userAvatar").src = user.photoURL || "";
+            document.getElementById("userName").textContent = user.displayName || user.email;
+            document.getElementById("uidDisplayBox").classList.remove("hidden");
+            document.getElementById("currentUidText").textContent = user.uid;
+            document.getElementById("bannerMessage").innerHTML = `Signed in as <strong>${user.email}</strong>. Offline changes & custom shortcuts sync across devices.`;
+            startFirestoreSync(user.uid);
+          } else {
+            document.getElementById("signInBtn").classList.remove("hidden");
+            document.getElementById("userProfile").classList.add("hidden");
+            document.getElementById("uidDisplayBox").classList.add("hidden");
+            if (unsubscribeTx) unsubscribeTx();
+            if (unsubscribeShortcuts) unsubscribeShortcuts();
+            transactions = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+            shortcuts = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "null") || DEFAULT_SHORTCUTS;
+            renderShortcuts();
+            renderUI();
+          }
+          updateOnlineStatus();
+        });
+      } catch (err) {
+        console.error("Invalid Firebase Config:", err);
+      }
+    }
+
+    // Real-time Firestore Listener (Transactions + Shortcuts)
+    function startFirestoreSync(uid) {
+      if (unsubscribeTx) unsubscribeTx();
+      if (unsubscribeShortcuts) unsubscribeShortcuts();
+
+      const txCol = collection(db, "users", uid, "expenses");
+      const q = query(txCol, orderBy("date", "desc"));
+      unsubscribeTx = onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
+        const cloudItems = [];
+        snapshot.forEach((docSnap) => {
+          cloudItems.push({ id: docSnap.id, ...docSnap.data(), _pending: docSnap.metadata.hasPendingWrites });
+        });
+        transactions = cloudItems;
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
+        renderUI();
+
+        const dot = document.getElementById("syncDot");
+        const text = document.getElementById("syncText");
+        if (!navigator.onLine || snapshot.metadata.hasPendingWrites) {
+          dot.className = "w-2 h-2 rounded-full bg-amber-400";
+          text.textContent = navigator.onLine ? "Syncing..." : "Offline (Queued)";
+        } else {
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          text.textContent = "Cloud Synced";
+        }
+      });
+
+      const scCol = collection(db, "users", uid, "shortcuts");
+      unsubscribeShortcuts = onSnapshot(scCol, (snapshot) => {
+        if (!snapshot.empty) {
+          const list = [];
+          snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+          shortcuts = list;
+          localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
+          renderShortcuts();
+        }
+      });
+    }
+
+    // Quick Shortcuts Rendering & Actions
+    window.toggleManageShortcuts = () => {
+      manageShortcutsMode = !manageShortcutsMode;
+      const btn = document.getElementById("manageShortcutsBtn");
+      btn.textContent = manageShortcutsMode ? "Done" : "Manage";
+      btn.className = manageShortcutsMode
+        ? "text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 transition"
+        : "text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition";
+      renderShortcuts();
+    };
+
+    function renderShortcuts() {
+      const grid = document.getElementById("shortcutGrid");
+      if (!shortcuts.length) {
+        grid.innerHTML = `<div class="col-span-2 text-center py-4 text-slate-400 text-xs">No shortcuts yet. Click <strong>+ Add Shortcut</strong> to create one.</div>`;
+        return;
+      }
+      grid.innerHTML = shortcuts.map(sc => {
+        const isIncome = sc.type === "income";
+        const badgeColor = isIncome
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : "bg-rose-50 text-rose-700 border-rose-200";
+        const hoverBorder = isIncome ? "hover:border-emerald-500" : "hover:border-rose-400";
+
+        if (manageShortcutsMode) {
+          return `
+            <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2">
+              <div>
+                <div class="font-semibold text-slate-800 truncate">${escapeHtml(sc.label)}</div>
+                <div class="text-[11px] ${isIncome ? "text-emerald-600" : "text-rose-600"} font-semibold tabular-nums">
+                  ${isIncome ? "+" : "−"} RM ${Number(sc.amount).toFixed(2)}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 pt-1 border-t border-slate-200">
+                <button type="button" onclick="openShortcutModal('${sc.id}')" class="flex-1 text-[11px] font-medium py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700">Edit</button>
+                <button type="button" onclick="deleteShortcut('${sc.id}')" class="flex-1 text-[11px] font-medium py-0.5 rounded bg-white border border-rose-200 hover:bg-rose-50 text-rose-600">Del</button>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <button type="button" onclick="triggerShortcut('${sc.id}')"
+            class="p-2.5 rounded-xl border border-slate-200 ${hoverBorder} hover:bg-slate-50/80 text-left transition group relative">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-semibold text-slate-800 truncate">${escapeHtml(sc.label)}</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded border ${badgeColor} shrink-0">
+                ${sc.mode === "instant" ? "⚡" : "✎"}
+              </span>
+            </div>
+            <div class="mt-0.5 flex items-center justify-between text-[11px]">
+              <span class="font-bold tabular-nums ${isIncome ? "text-emerald-600" : "text-rose-600"}">
+                ${isIncome ? "+" : "−"}RM ${Number(sc.amount).toFixed(2)}
+              </span>
+              <span class="text-slate-400 truncate max-w-[65px]">${escapeHtml(sc.method)}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    window.triggerShortcut = async (id) => {
+      const sc = shortcuts.find(s => s.id === id);
+      if (!sc) return;
+
+      if (sc.mode === "instant") {
+        const txId = "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const item = {
+          type: sc.type || "expense",
+          desc: sc.desc,
+          amount: Number(sc.amount),
+          date: `${yyyy}-${mm}-${dd}`,
+          category: sc.category,
+          method: sc.method,
+          createdAt: Date.now()
+        };
+        if (currentUser && db) {
+          await setDoc(doc(db, "users", currentUser.uid, "expenses", txId), item);
+        } else {
+          transactions.unshift({ id: txId, ...item });
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
+          renderUI();
+        }
+      } else {
+        setFormType(sc.type || "expense");
+        document.getElementById("descInput").value = sc.desc;
+        document.getElementById("amountInput").value = Number(sc.amount).toFixed(2);
+        document.getElementById("categoryInput").value = sc.category;
+        document.getElementById("methodInput").value = sc.method;
+        document.getElementById("amountInput").focus();
+      }
+    };
+
+    window.setShortcutModalType = (type) => {
+      document.getElementById("scTypeInput").value = type;
+      const btnExp = document.getElementById("scTypeExpense");
+      const btnInc = document.getElementById("scTypeIncome");
+      const catSel = document.getElementById("scCategoryInput");
+
+      if (type === "expense") {
+        btnExp.className = "py-2 rounded-xl text-xs font-semibold border border-rose-500 bg-rose-50 text-rose-700 transition";
+        btnInc.className = "py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition";
+        catSel.innerHTML = EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      } else {
+        btnInc.className = "py-2 rounded-xl text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition";
+        btnExp.className = "py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition";
+        catSel.innerHTML = INCOME_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+      }
+    };
+
+    window.openShortcutModal = (editId = "") => {
+      const modal = document.getElementById("shortcutModal");
+      document.getElementById("editShortcutId").value = editId;
+
+      if (editId) {
+        const sc = shortcuts.find(s => s.id === editId);
+        if (!sc) return;
+        document.getElementById("shortcutModalTitle").textContent = "Edit Quick Shortcut";
+        setShortcutModalType(sc.type || "expense");
+        document.getElementById("scLabelInput").value = sc.label;
+        document.getElementById("scAmountInput").value = Number(sc.amount).toFixed(2);
+        document.getElementById("scDescInput").value = sc.desc;
+        document.getElementById("scCategoryInput").value = sc.category;
+        document.getElementById("scMethodInput").value = sc.method;
+        document.getElementById("scModeInput").value = sc.mode || "instant";
+      } else {
+        document.getElementById("shortcutModalTitle").textContent = "New Quick Shortcut";
+        setShortcutModalType(document.getElementById("txTypeInput").value || "expense");
+        document.getElementById("scLabelInput").value = "";
+        document.getElementById("scAmountInput").value = "";
+        document.getElementById("scDescInput").value = "";
+        document.getElementById("scModeInput").value = "instant";
+      }
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.saveCurrentFormAsShortcut = () => {
+      const desc = document.getElementById("descInput").value.trim();
+      const amount = document.getElementById("amountInput").value;
+      const type = document.getElementById("txTypeInput").value;
+      const category = document.getElementById("categoryInput").value;
+      const method = document.getElementById("methodInput").value;
+
+      openShortcutModal();
+      setShortcutModalType(type);
+      if (desc) {
+        document.getElementById("scLabelInput").value = desc.slice(0, 18);
+        document.getElementById("scDescInput").value = desc;
+      }
+      if (amount) document.getElementById("scAmountInput").value = amount;
+      document.getElementById("scCategoryInput").value = category;
+      document.getElementById("scMethodInput").value = method;
+    };
+
+    window.closeShortcutModal = () => {
+      const modal = document.getElementById("shortcutModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.handleSaveShortcut = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("editShortcutId").value;
+      const id = editId || ("sc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5));
+      const scObj = {
+        type: document.getElementById("scTypeInput").value,
+        label: document.getElementById("scLabelInput").value.trim(),
+        amount: parseFloat(document.getElementById("scAmountInput").value),
+        desc: document.getElementById("scDescInput").value.trim(),
+        category: document.getElementById("scCategoryInput").value,
+        method: document.getElementById("scMethodInput").value,
+        mode: document.getElementById("scModeInput").value
+      };
+
+      if (currentUser && db) {
+        await setDoc(doc(db, "users", currentUser.uid, "shortcuts", id), scObj);
+      } else {
+        const idx = shortcuts.findIndex(s => s.id === id);
+        if (idx >= 0) shortcuts[idx] = { id, ...scObj };
+        else shortcuts.push({ id, ...scObj });
+        localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
+        renderShortcuts();
+      }
+      closeShortcutModal();
+    };
+
+    window.deleteShortcut = async (id) => {
+      if (currentUser && db) {
+        await deleteDoc(doc(db, "users", currentUser.uid, "shortcuts", id));
+      } else {
+        shortcuts = shortcuts.filter(s => s.id !== id);
+        localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
+        renderShortcuts();
+      }
+    };
+
+    // Auth Actions
+    window.signInWithGoogle = async () => {
+      if (!auth) {
+        openConfigModal();
+        return;
+      }
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("Google Sign-In failed: " + err.message);
+      }
+    };
+
+    window.signOutUser = async () => {
+      if (auth) await signOut(auth);
+    };
+
+    // Config Modal Controls
+    window.openConfigModal = () => {
+      const modal = document.getElementById("configModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+    window.closeConfigModal = () => {
+      const modal = document.getElementById("configModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+    window.saveFirebaseConfig = () => {
+      const raw = document.getElementById("firebaseConfigInput").value.trim();
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) throw new Error("Missing apiKey or projectId");
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(parsed));
+        location.reload();
+      } catch (e) {
+        alert("Please paste valid JSON for your firebaseConfig object: " + e.message);
+      }
+    };
+    window.clearFirebaseConfig = () => {
+      localStorage.removeItem(CONFIG_KEY);
+      location.reload();
+    };
+
+    // CRUD Operations (Works Offline + Syncs to Firestore)
+    window.handleAddTransaction = async (e) => {
+      e.preventDefault();
+      const id = "tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const item = {
+        type: document.getElementById("txTypeInput").value || "expense",
+        desc: document.getElementById("descInput").value.trim(),
+        amount: parseFloat(document.getElementById("amountInput").value),
+        date: document.getElementById("dateInput").value,
+        category: document.getElementById("categoryInput").value,
+        method: document.getElementById("methodInput").value,
+        createdAt: Date.now()
+      };
+
+      document.getElementById("descInput").value = "";
+      document.getElementById("amountInput").value = "";
+
+      if (currentUser && db) {
+        await setDoc(doc(db, "users", currentUser.uid, "expenses", id), item);
+      } else {
+        transactions.unshift({ id, ...item });
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
+        renderUI();
+      }
+    };
+
+    window.deleteTransaction = async (id) => {
+      if (currentUser && db) {
+        await deleteDoc(doc(db, "users", currentUser.uid, "expenses", id));
+      } else {
+        transactions = transactions.filter(t => t.id !== id);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
+        renderUI();
+      }
+    };
+
+    window.editBudget = () => {
+      const val = prompt("Set Monthly Expense Budget (RM):", monthlyBudget);
+      if (val !== null && !isNaN(parseFloat(val)) && parseFloat(val) > 0) {
+        monthlyBudget = parseFloat(val);
+        localStorage.setItem(BUDGET_KEY, monthlyBudget);
+        renderUI();
+      }
+    };
+
+    // Export / Import Utilities
+    window.exportCSV = () => {
+      const headers = ["Date", "Type", "Description", "Category", "Channel", "Amount_RM"];
+      const rows = transactions.map(t => [
+        t.date,
+        t.type || "expense",
+        `"${t.desc.replace(/"/g, '""')}"`,
+        t.category,
+        t.method,
+        Number(t.amount).toFixed(2)
+      ]);
+      const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+      downloadBlob(csv, `MyRinggit_Ledger_${yyyy}-${mm}.csv`, "text/csv");
+    };
+
+    window.exportJSON = () => {
+      downloadBlob(JSON.stringify({ transactions, shortcuts }, null, 2), `MyRinggit_Backup_${yyyy}-${mm}.json`, "application/json");
+    };
+
+    window.importJSON = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text);
+        const importedTx = Array.isArray(parsed) ? parsed : (parsed.transactions || []);
+        for (const item of importedTx) {
+          const id = item.id || ("tx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+          const clean = {
+            type: item.type || "expense",
+            desc: item.desc || "Imported",
+            amount: parseFloat(item.amount) || 0,
+            date: item.date || `${yyyy}-${mm}-${dd}`,
+            category: item.category || "Other Expense",
+            method: item.method || "TnG eWallet",
+            createdAt: item.createdAt || Date.now()
+          };
+          if (currentUser && db) {
+            await setDoc(doc(db, "users", currentUser.uid, "expenses", id), clean);
+          } else {
+            transactions.push({ id, ...clean });
+          }
+        }
+        if (!currentUser) {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
+          renderUI();
+        }
+        alert(`Imported ${importedTx.length} transactions.`);
+      } catch (err) {
+        alert("Failed to import JSON: " + err.message);
+      }
+    };
+
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Render Dashboard & Charts
+    window.renderUI = () => {
+      const selectedMonth = document.getElementById("monthFilter").value;
+      const search = document.getElementById("searchInput").value.toLowerCase();
+      const typeFilter = document.getElementById("typeFilter").value;
+      const catFilter = document.getElementById("categoryFilter").value;
+
+      const monthTx = transactions.filter(t => (t.date || "").startsWith(selectedMonth));
+      const expenseTx = monthTx.filter(t => (t.type || "expense") === "expense");
+      const incomeTx = monthTx.filter(t => t.type === "income");
+
+      const totalSpent = expenseTx.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const totalIncome = incomeTx.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const netFlow = totalIncome - totalSpent;
+      const pct = Math.min(100, (totalSpent / monthlyBudget) * 100);
+
+      document.getElementById("kpiIncome").textContent = `+ RM ${totalIncome.toFixed(2)}`;
+      document.getElementById("kpiIncomeCount").textContent = `${incomeTx.length} income entr${incomeTx.length === 1 ? "y" : "ies"}`;
+
+      document.getElementById("kpiSpent").textContent = `− RM ${totalSpent.toFixed(2)}`;
+      document.getElementById("kpiCount").textContent = `${expenseTx.length} expense entr${expenseTx.length === 1 ? "y" : "ies"}`;
+
+      document.getElementById("kpiBudget").textContent = `RM ${monthlyBudget.toFixed(2)}`;
+      const bar = document.getElementById("budgetBar");
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full transition-all duration-300 ${pct > 90 ? "bg-rose-500" : pct > 75 ? "bg-amber-500" : "bg-emerald-500"}`;
+
+      const netEl = document.getElementById("kpiNet");
+      netEl.textContent = `${netFlow >= 0 ? "+" : "−"} RM ${Math.abs(netFlow).toFixed(2)}`;
+      netEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${netFlow >= 0 ? "text-emerald-600" : "text-rose-600"}`;
+
+      // Top Channel & Expense Category
+      const methodTotals = {};
+      const catTotals = {};
+      monthTx.forEach(t => {
+        methodTotals[t.method] = (methodTotals[t.method] || 0) + Number(t.amount);
+        if ((t.type || "expense") === "expense") {
+          catTotals[t.category] = (catTotals[t.category] || 0) + Number(t.amount);
+        }
+      });
+      const topMethod = Object.entries(methodTotals).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById("kpiTopChannel").textContent = topMethod ? `Top channel: ${topMethod[0]}` : "Top channel: —";
+
+      // Filtered Table
+      const filtered = monthTx
+        .filter(t => {
+          const tType = t.type || "expense";
+          return (typeFilter === "ALL" || tType === typeFilter) &&
+                 (catFilter === "ALL" || t.category === catFilter) &&
+                 t.desc.toLowerCase().includes(search);
+        })
+        .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+
+      const tbody = document.getElementById("txTableBody");
+      const empty = document.getElementById("emptyState");
+      if (filtered.length === 0) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+      } else {
+        empty.classList.add("hidden");
+        tbody.innerHTML = filtered.map(t => {
+          const isIncome = t.type === "income";
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap tabular-nums">${t.date}</td>
+              <td class="py-3 px-4 font-medium text-slate-800">
+                ${escapeHtml(t.desc)}
+                ${t._pending ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Queued</span>' : ''}
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(t.category)}</td>
+              <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">${escapeHtml(t.method)}</span></td>
+              <td class="py-3 px-4 text-right font-bold tabular-nums ${isIncome ? "text-emerald-600" : "text-rose-600"}">
+                ${isIncome ? "+" : "−"} RM ${Number(t.amount).toFixed(2)}
+              </td>
+              <td class="py-3 px-4 text-center">
+                <button onclick="deleteTransaction('${t.id}')" class="text-xs text-slate-400 hover:text-rose-600 transition">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      updateCharts(catTotals, monthTx, selectedMonth);
+    };
+
+    function updateCharts(catTotals, monthTx, selectedMonth) {
+      const catLabels = Object.keys(catTotals);
+      const catValues = Object.values(catTotals);
+      const palette = ["#f43f5e", "#3b82f6", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#64748b", "#10b981"];
+
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(document.getElementById("categoryChart"), {
+        type: "doughnut",
+        data: {
+          labels: catLabels.length ? catLabels : ["No Expenses"],
+          datasets: [{
+            data: catValues.length ? catValues : [1],
+            backgroundColor: catValues.length ? palette : ["#e2e8f0"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "right", labels: { boxWidth: 10, font: { size: 11 } } } },
+          cutout: "68%"
+        }
+      });
+
+      const daysInMonth = new Date(Number(selectedMonth.split("-")[0]), Number(selectedMonth.split("-")[1]), 0).getDate();
+      const dailyExpenseMap = Array(daysInMonth).fill(0);
+      const dailyIncomeMap = Array(daysInMonth).fill(0);
+
+      monthTx.forEach(t => {
+        const dayIdx = Number((t.date || "").split("-")[2]) - 1;
+        if (dayIdx >= 0 && dayIdx < daysInMonth) {
+          if (t.type === "income") dailyIncomeMap[dayIdx] += Number(t.amount);
+          else dailyExpenseMap[dayIdx] += Number(t.amount);
+        }
+      });
+
+      if (dailyChartInstance) dailyChartInstance.destroy();
+      dailyChartInstance = new Chart(document.getElementById("dailyChart"), {
+        type: "bar",
+        data: {
+          labels: Array.from({ length: daysInMonth }, (_, i) => i + 1),
+          datasets: [
+            {
+              label: "Income (RM)",
+              data: dailyIncomeMap,
+              backgroundColor: "#10b981",
+              borderRadius: 3
+            },
+            {
+              label: "Expense (RM)",
+              data: dailyExpenseMap,
+              backgroundColor: "#f43f5e",
+              borderRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: { beginAtZero: true, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    document.getElementById("monthFilter").addEventListener("change", renderUI);
+    renderShortcuts();
+    initFirebaseFromStorage();
+    renderUI();
+  </script>
+</body>
+</html>
