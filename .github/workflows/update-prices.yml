@@ -1,0 +1,43 @@
+name: Update Stock Prices & FX
+
+on:
+  schedule:
+    # Twice daily on weekdays:
+    # 01:00 UTC (09:00 MYT) — post-US market close
+    # 10:00 UTC (18:00 MYT) — post-Bursa Malaysia close
+    - cron: '0 1,10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install yfinance
+        run: pip install --upgrade yfinance
+
+      - name: Fetch latest prices and FX rate
+        run: python scripts/fetch_prices.py
+
+      - name: Commit and push prices.json if changed
+        run: |
+          if git diff --quiet prices.json; then
+            echo "No changes in prices.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices.json
+          git commit -m "chore: update stock prices and FX rate"
+          git push

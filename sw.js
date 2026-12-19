@@ -1,4 +1,4 @@
-const CACHE_NAME = 'myringgit-pwa-v2';
+const CACHE_NAME = 'myringgit-pwa-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,8 +33,25 @@ self.addEventListener('fetch', (event) => {
     event.request.method !== 'GET' ||
     url.hostname.includes('googleapis.com') ||
     url.hostname.includes('firebaseio.com') ||
-    url.hostname.includes('identitytoolkit')
+    url.hostname.includes('identitytoolkit') ||
+    url.hostname.includes('open.er-api.com')
   ) {
+    return;
+  }
+
+  // Network-first strategy for prices.json so fresh quotes always show when online
+  if (url.pathname.endsWith('/prices.json') || url.pathname === '/prices.json') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./prices.json', clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match('./prices.json'))
+    );
     return;
   }
 

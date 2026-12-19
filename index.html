@@ -39,9 +39,21 @@
               <span id="syncText">Local Mode</span>
             </span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Offline-First Personal Income, Expense & Multi-Device Sync</p>
+          <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Offline-First Personal Income, Expense & Portfolio Sync</p>
         </div>
       </div>
+
+      <!-- Desktop Tab Switcher -->
+      <nav class="hidden sm:flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700">
+        <button type="button" id="topTabExpenses" onclick="switchTab('expenses')"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition">
+          Expenses
+        </button>
+        <button type="button" id="topTabPortfolio" onclick="switchTab('portfolio')"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-amber-300 transition">
+          Portfolio
+        </button>
+      </nav>
 
       <div class="flex items-center gap-2 sm:gap-3">
         <!-- Month Selector -->
@@ -79,7 +91,10 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 sm:pb-8 space-y-6">
+
+    <!-- Expenses View -->
+    <div id="expensesView" class="space-y-6">
 
     <!-- Offline / Cloud Banner -->
     <div id="statusBanner" class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
@@ -286,7 +301,162 @@
         </div>
       </div>
     </div>
+    </div><!-- End Expenses View -->
+
+    <!-- Portfolio View (Dark & Gold Theme) -->
+    <div id="portfolioView" class="hidden space-y-6">
+      <!-- Portfolio Toolbar -->
+      <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 border border-amber-500/30 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-amber-400">Stock Portfolio</h2>
+            <span id="fxRateBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-200 border border-amber-500/30 tabular-nums">
+              USD/MYR: 4.4500
+            </span>
+            <span id="pricesUpdatedBadge" class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-emerald-500/30"></span>
+            <span id="portfolioSyncStatus" class="text-[11px] text-slate-400"></span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Aggregated US &amp; Malaysian holdings across Moomoo MY &amp; Webull MY</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Currency Toggle -->
+          <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs font-bold">
+            <button type="button" id="currBtnMYR" onclick="setPortfolioCurrency('MYR')"
+              class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 transition">MYR</button>
+            <button type="button" id="currBtnUSD" onclick="setPortfolioCurrency('USD')"
+              class="px-3 py-1 rounded-lg text-slate-300 hover:text-white transition">USD</button>
+          </div>
+          <button type="button" id="refreshPricesBtn" onclick="refreshReferencePrices()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-semibold transition">
+            ↻ Refresh Reference Prices
+          </button>
+          <button type="button" onclick="openPortfolioSettingsModal()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+            Cash &amp; FX
+          </button>
+          <button type="button" onclick="openHoldingModal()"
+            class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition shadow-sm">
+            + Add Holding
+          </button>
+        </div>
+      </div>
+
+      <!-- Top Summary Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-amber-500/30 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-amber-400/80">Total Net Worth</p>
+          <p id="pfNetWorth" class="text-2xl font-extrabold text-amber-400 mt-1 tabular-nums">RM 0.00</p>
+          <p id="pfNetWorthSub" class="text-xs text-slate-400 mt-1 tabular-nums">≈ USD 0.00 (incl. cash)</p>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Unrealized P&amp;L</p>
+          <p id="pfUnrealizedPnL" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">RM 0.00</p>
+          <p id="pfTotalReturnPct" class="text-xs text-slate-400 mt-1 tabular-nums">Return: 0.00%</p>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">By Broker (Total)</p>
+          <div class="mt-2 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Moomoo</span>
+              <span id="pfMoomooTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Webull</span>
+              <span id="pfWebullTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Market &amp; Cash</p>
+          <div class="mt-2 space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">US Equities</span>
+              <span id="pfUsTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">MY Equities</span>
+              <span id="pfMyTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            </div>
+            <div class="flex items-center justify-between pt-1 border-t border-slate-800">
+              <span class="text-amber-300/90">Total Cash</span>
+              <span id="pfCashTotal" class="font-bold text-amber-300 tabular-nums">RM 0.00</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <h3 class="font-bold text-sm text-amber-300 mb-3">Broker Breakdown (Moomoo vs Webull)</h3>
+          <div class="h-52 relative flex items-center justify-center">
+            <canvas id="brokerChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+          <h3 class="font-bold text-sm text-amber-300 mb-3">Market Allocation (US vs MY)</h3>
+          <div class="h-52 relative flex items-center justify-center">
+            <canvas id="marketChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Holdings List & CRUD -->
+      <div class="bg-slate-900 text-white rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-base text-amber-400">Holdings</h3>
+            <p class="text-[11px] text-slate-400">Tap any price to edit inline when offline or updating quotes</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5" id="portfolioFilterBar">
+            <button type="button" data-filter="ALL" onclick="setPortfolioFilter('ALL')" class="pf-filter-btn px-3 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 transition">All</button>
+            <button type="button" data-filter="Moomoo" onclick="setPortfolioFilter('Moomoo')" class="pf-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">Moomoo</button>
+            <button type="button" data-filter="Webull" onclick="setPortfolioFilter('Webull')" class="pf-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">Webull</button>
+            <button type="button" data-filter="US" onclick="setPortfolioFilter('US')" class="pf-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">US</button>
+            <button type="button" data-filter="MY" onclick="setPortfolioFilter('MY')" class="pf-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition">MY</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/60 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3 px-4">Ticker</th>
+                <th class="py-3 px-4">Broker</th>
+                <th class="py-3 px-4 text-right">Shares</th>
+                <th class="py-3 px-4 text-right">Avg Cost</th>
+                <th class="py-3 px-4 text-right">Curr Price</th>
+                <th class="py-3 px-4 text-right">Market Value</th>
+                <th class="py-3 px-4 text-right">P&amp;L</th>
+                <th class="py-3 px-4 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="holdingsTableBody" class="divide-y divide-slate-800/80 text-sm"></tbody>
+          </table>
+        </div>
+        <div id="holdingsEmptyState" class="hidden py-10 text-center text-slate-400 text-sm">
+          No stock holdings yet. Click <strong class="text-amber-400">+ Add Holding</strong> to start tracking.
+        </div>
+      </div>
+    </div><!-- End Portfolio View -->
   </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 z-30 flex items-center justify-around h-16 px-4">
+    <button type="button" id="bottomTabExpenses" onclick="switchTab('expenses')"
+      class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-emerald-400 font-semibold text-[11px] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg>
+      <span>Expenses</span>
+    </button>
+    <button type="button" id="bottomTabPortfolio" onclick="switchTab('portfolio')"
+      class="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400 font-semibold text-[11px] transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/></svg>
+      <span>Portfolio</span>
+    </button>
+  </nav>
 
   <!-- Add / Edit Quick Shortcut Modal -->
   <div id="shortcutModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
@@ -369,6 +539,124 @@
     </div>
   </div>
 
+  <!-- Add / Edit Holding Modal -->
+  <div id="holdingModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 text-white border border-amber-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="holdingModalTitle" class="font-bold text-lg text-amber-400">Add Holding</h3>
+        <button type="button" onclick="closeHoldingModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form onsubmit="handleSaveHolding(event)" class="space-y-3.5">
+        <input type="hidden" id="editHoldingId" value="" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Broker</label>
+            <select id="hdBroker" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="Moomoo">Moomoo</option>
+              <option value="Webull">Webull</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Market</label>
+            <select id="hdMarket" onchange="onHoldingMarketChange()" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="US">US (USD)</option>
+              <option value="MY">MY (MYR)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Symbol / Ticker</label>
+            <input type="text" id="hdSymbol" required placeholder="e.g., AVGO, PBBANK"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm uppercase text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Currency</label>
+            <select id="hdCurrency" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="USD">USD</option>
+              <option value="MYR">MYR</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Shares</label>
+            <input type="number" id="hdShares" step="any" min="0.0001" required placeholder="1.5"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Avg Cost</label>
+            <input type="number" id="hdAvgCost" step="any" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Curr Price</label>
+            <input type="number" id="hdCurrentPrice" step="any" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeHoldingModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Save Holding</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Update Cash & FX Rate Modal -->
+  <div id="portfolioSettingsModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 text-white border border-amber-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-amber-400">Cash Balances &amp; FX Rate</h3>
+        <button type="button" onclick="closePortfolioSettingsModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form onsubmit="handleSavePortfolioSettings(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-amber-300 mb-1">USD → MYR Exchange Rate</label>
+          <input type="number" id="pfSetRate" step="0.0001" min="0.01" required placeholder="4.45"
+            class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Moomoo Cash (MYR)</label>
+            <input type="number" id="pfSetMoomooMyr" step="0.01" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Moomoo Cash (USD)</label>
+            <input type="number" id="pfSetMoomooUsd" step="0.01" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Webull Cash (MYR)</label>
+            <input type="number" id="pfSetWebullMyr" step="0.01" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Webull Cash (USD)</label>
+            <input type="number" id="pfSetWebullUsd" step="0.01" min="0" required placeholder="0.00"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm tabular-nums text-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closePortfolioSettingsModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Firebase Configuration Modal -->
   <div id="configModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
@@ -426,6 +714,8 @@
     const SHORTCUTS_KEY = "myringgit_shortcuts_v3";
     const BUDGET_KEY = "myringgit_budget_v3";
     const CONFIG_KEY = "myringgit_firebase_config";
+    const PORTFOLIO_KEY = "myringgit_portfolio_holdings_v1";
+    const PORTFOLIO_SETTINGS_KEY = "myringgit_portfolio_settings_v1";
 
     const EXPENSE_CATEGORIES = [
       "Food & Dining",
@@ -459,15 +749,34 @@
     let monthlyBudget = parseFloat(localStorage.getItem(BUDGET_KEY) || "1500");
     let manageShortcutsMode = false;
 
+    const DEFAULT_PORTFOLIO_SETTINGS = {
+      usdToMyrRate: 4.45,
+      cashMoomooMyr: 0,
+      cashMoomooUsd: 0,
+      cashWebullMyr: 0,
+      cashWebullUsd: 0
+    };
+    let portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "[]");
+    let portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...JSON.parse(localStorage.getItem(PORTFOLIO_SETTINGS_KEY) || "{}") };
+    let referencePrices = {};
+    let referencePricesUpdatedAt = null;
+    let portfolioDisplayCurrency = "MYR";
+    let portfolioFilter = "ALL";
+    let activeTab = "expenses";
+
     let firebaseApp = null;
     let auth = null;
     let db = null;
     let currentUser = null;
     let unsubscribeTx = null;
     let unsubscribeShortcuts = null;
+    let unsubscribePortfolio = null;
+    let unsubscribePortfolioSettings = null;
     let deferredInstallPrompt = null;
     let categoryChartInstance = null;
     let dailyChartInstance = null;
+    let brokerChartInstance = null;
+    let marketChartInstance = null;
 
     // Initialize Dates
     const today = new Date();
@@ -587,10 +896,15 @@
             document.getElementById("uidDisplayBox").classList.add("hidden");
             if (unsubscribeTx) unsubscribeTx();
             if (unsubscribeShortcuts) unsubscribeShortcuts();
+            if (unsubscribePortfolio) unsubscribePortfolio();
+            if (unsubscribePortfolioSettings) unsubscribePortfolioSettings();
             transactions = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
             shortcuts = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "null") || DEFAULT_SHORTCUTS;
+            portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "[]");
+            portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...JSON.parse(localStorage.getItem(PORTFOLIO_SETTINGS_KEY) || "{}") };
             renderShortcuts();
             renderUI();
+            renderPortfolio();
           }
           updateOnlineStatus();
         });
@@ -599,10 +913,12 @@
       }
     }
 
-    // Real-time Firestore Listener (Transactions + Shortcuts)
+    // Real-time Firestore Listener (Transactions + Shortcuts + Portfolio)
     function startFirestoreSync(uid) {
       if (unsubscribeTx) unsubscribeTx();
       if (unsubscribeShortcuts) unsubscribeShortcuts();
+      if (unsubscribePortfolio) unsubscribePortfolio();
+      if (unsubscribePortfolioSettings) unsubscribePortfolioSettings();
 
       const txCol = collection(db, "users", uid, "expenses");
       const q = query(txCol, orderBy("date", "desc"));
@@ -634,6 +950,24 @@
           shortcuts = list;
           localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(shortcuts));
           renderShortcuts();
+        }
+      });
+
+      const pfCol = collection(db, "users", uid, "portfolio_holdings");
+      unsubscribePortfolio = onSnapshot(pfCol, (snapshot) => {
+        const list = [];
+        snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        portfolioHoldings = list;
+        localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+        renderPortfolio();
+      });
+
+      const pfSetRef = doc(db, "users", uid, "settings", "portfolio");
+      unsubscribePortfolioSettings = onSnapshot(pfSetRef, (docSnap) => {
+        if (docSnap.exists()) {
+          portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...docSnap.data() };
+          localStorage.setItem(PORTFOLIO_SETTINGS_KEY, JSON.stringify(portfolioSettings));
+          renderPortfolio();
         }
       });
     }
@@ -1146,10 +1480,418 @@
       return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
 
+    // =========================================================
+    // TAB SWITCHING & PORTFOLIO MODULE
+    // =========================================================
+    window.switchTab = (tab) => {
+      activeTab = tab;
+      const expView = document.getElementById("expensesView");
+      const pfView = document.getElementById("portfolioView");
+      const topExp = document.getElementById("topTabExpenses");
+      const topPf = document.getElementById("topTabPortfolio");
+      const botExp = document.getElementById("bottomTabExpenses");
+      const botPf = document.getElementById("bottomTabPortfolio");
+      const monthFilter = document.getElementById("monthFilter");
+
+      if (tab === "portfolio") {
+        expView.classList.add("hidden");
+        pfView.classList.remove("hidden");
+        monthFilter.classList.add("hidden");
+        topPf.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 transition";
+        topExp.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition";
+        botPf.className = "flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-amber-400 font-semibold text-[11px] transition";
+        botExp.className = "flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400 font-semibold text-[11px] transition";
+        renderPortfolio();
+      } else {
+        pfView.classList.add("hidden");
+        expView.classList.remove("hidden");
+        monthFilter.classList.remove("hidden");
+        topExp.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition";
+        topPf.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-amber-300 transition";
+        botExp.className = "flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-emerald-400 font-semibold text-[11px] transition";
+        botPf.className = "flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-slate-400 font-semibold text-[11px] transition";
+      }
+    };
+
+    window.setPortfolioCurrency = (curr) => {
+      portfolioDisplayCurrency = curr;
+      document.getElementById("currBtnMYR").className = curr === "MYR"
+        ? "px-3 py-1 rounded-lg bg-amber-400 text-slate-950 transition"
+        : "px-3 py-1 rounded-lg text-slate-300 hover:text-white transition";
+      document.getElementById("currBtnUSD").className = curr === "USD"
+        ? "px-3 py-1 rounded-lg bg-amber-400 text-slate-950 transition"
+        : "px-3 py-1 rounded-lg text-slate-300 hover:text-white transition";
+      renderPortfolio();
+    };
+
+    window.setPortfolioFilter = (filter) => {
+      portfolioFilter = filter;
+      document.querySelectorAll(".pf-filter-btn").forEach(btn => {
+        const isActive = btn.dataset.filter === filter;
+        btn.className = isActive
+          ? "pf-filter-btn px-3 py-1 rounded-lg text-xs font-bold bg-amber-400 text-slate-950 transition"
+          : "pf-filter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:text-white transition";
+      });
+      renderPortfolio();
+    };
+
+    function toDisplayCurrency(amount, fromCurrency) {
+      const rate = Number(portfolioSettings.usdToMyrRate) || 4.45;
+      if (fromCurrency === portfolioDisplayCurrency) return amount;
+      if (fromCurrency === "USD" && portfolioDisplayCurrency === "MYR") return amount * rate;
+      if (fromCurrency === "MYR" && portfolioDisplayCurrency === "USD") return amount / rate;
+      return amount;
+    }
+
+    function fmtMoney(amount, curr = portfolioDisplayCurrency) {
+      const prefix = curr === "MYR" ? "RM " : "USD ";
+      return prefix + Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    window.onHoldingMarketChange = () => {
+      const market = document.getElementById("hdMarket").value;
+      document.getElementById("hdCurrency").value = market === "US" ? "USD" : "MYR";
+    };
+
+    window.openHoldingModal = (editId = "") => {
+      const modal = document.getElementById("holdingModal");
+      document.getElementById("editHoldingId").value = editId;
+      if (editId) {
+        const h = portfolioHoldings.find(x => x.id === editId);
+        if (!h) return;
+        document.getElementById("holdingModalTitle").textContent = "Edit Holding";
+        document.getElementById("hdBroker").value = h.broker;
+        document.getElementById("hdMarket").value = h.market;
+        document.getElementById("hdSymbol").value = h.symbol;
+        document.getElementById("hdCurrency").value = h.currency;
+        document.getElementById("hdShares").value = h.shares;
+        document.getElementById("hdAvgCost").value = h.avgCost;
+        document.getElementById("hdCurrentPrice").value = h.currentPrice;
+      } else {
+        document.getElementById("holdingModalTitle").textContent = "Add Holding";
+        document.getElementById("hdBroker").value = "Moomoo";
+        document.getElementById("hdMarket").value = "US";
+        document.getElementById("hdCurrency").value = "USD";
+        document.getElementById("hdSymbol").value = "";
+        document.getElementById("hdShares").value = "";
+        document.getElementById("hdAvgCost").value = "";
+        document.getElementById("hdCurrentPrice").value = "";
+      }
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.closeHoldingModal = () => {
+      const modal = document.getElementById("holdingModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.handleSaveHolding = async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById("editHoldingId").value;
+      const id = editId || ("hd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
+      const holding = {
+        broker: document.getElementById("hdBroker").value,
+        market: document.getElementById("hdMarket").value,
+        symbol: document.getElementById("hdSymbol").value.trim().toUpperCase(),
+        currency: document.getElementById("hdCurrency").value,
+        shares: parseFloat(document.getElementById("hdShares").value) || 0,
+        avgCost: parseFloat(document.getElementById("hdAvgCost").value) || 0,
+        currentPrice: parseFloat(document.getElementById("hdCurrentPrice").value) || 0,
+        updatedAt: Date.now()
+      };
+
+      if (currentUser && db) {
+        await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), holding);
+      } else {
+        const idx = portfolioHoldings.findIndex(x => x.id === id);
+        if (idx >= 0) portfolioHoldings[idx] = { id, ...holding };
+        else portfolioHoldings.push({ id, ...holding });
+        localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+        renderPortfolio();
+      }
+      closeHoldingModal();
+    };
+
+    window.deleteHolding = async (id) => {
+      if (currentUser && db) {
+        await deleteDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id));
+      } else {
+        portfolioHoldings = portfolioHoldings.filter(x => x.id !== id);
+        localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+        renderPortfolio();
+      }
+    };
+
+    window.updateHoldingPriceInline = async (id, newPriceRaw) => {
+      const newPrice = parseFloat(newPriceRaw);
+      if (isNaN(newPrice) || newPrice < 0) return;
+      const h = portfolioHoldings.find(x => x.id === id);
+      if (!h || h.currentPrice === newPrice) return;
+      const updated = { ...h, currentPrice: newPrice, updatedAt: Date.now() };
+      delete updated.id;
+      if (currentUser && db) {
+        await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), updated);
+      } else {
+        h.currentPrice = newPrice;
+        h.updatedAt = updated.updatedAt;
+        localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+        renderPortfolio();
+      }
+    };
+
+    window.openPortfolioSettingsModal = () => {
+      document.getElementById("pfSetRate").value = portfolioSettings.usdToMyrRate;
+      document.getElementById("pfSetMoomooMyr").value = portfolioSettings.cashMoomooMyr;
+      document.getElementById("pfSetMoomooUsd").value = portfolioSettings.cashMoomooUsd;
+      document.getElementById("pfSetWebullMyr").value = portfolioSettings.cashWebullMyr;
+      document.getElementById("pfSetWebullUsd").value = portfolioSettings.cashWebullUsd;
+      const modal = document.getElementById("portfolioSettingsModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    window.closePortfolioSettingsModal = () => {
+      const modal = document.getElementById("portfolioSettingsModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.handleSavePortfolioSettings = async (e) => {
+      e.preventDefault();
+      const updated = {
+        usdToMyrRate: parseFloat(document.getElementById("pfSetRate").value) || 4.45,
+        cashMoomooMyr: parseFloat(document.getElementById("pfSetMoomooMyr").value) || 0,
+        cashMoomooUsd: parseFloat(document.getElementById("pfSetMoomooUsd").value) || 0,
+        cashWebullMyr: parseFloat(document.getElementById("pfSetWebullMyr").value) || 0,
+        cashWebullUsd: parseFloat(document.getElementById("pfSetWebullUsd").value) || 0
+      };
+      portfolioSettings = updated;
+      localStorage.setItem(PORTFOLIO_SETTINGS_KEY, JSON.stringify(updated));
+      if (currentUser && db) {
+        await setDoc(doc(db, "users", currentUser.uid, "settings", "portfolio"), updated);
+      }
+      renderPortfolio();
+      closePortfolioSettingsModal();
+    };
+
+    function getEffectivePrice(holding) {
+      const sym = String(holding.symbol || "").trim().toUpperCase();
+      if (sym && Object.prototype.hasOwnProperty.call(referencePrices, sym) && !isNaN(Number(referencePrices[sym]))) {
+        return Number(referencePrices[sym]);
+      }
+      return Number(holding.currentPrice) || 0;
+    }
+
+    async function loadReferencePrices(isManualRefresh = false) {
+      const statusEl = document.getElementById("portfolioSyncStatus");
+      const badgeEl = document.getElementById("pricesUpdatedBadge");
+      const btn = document.getElementById("refreshPricesBtn");
+      if (isManualRefresh) {
+        btn.disabled = true;
+        statusEl.textContent = "Loading prices.json...";
+      }
+      try {
+        const res = await fetch(`./prices.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          if (data.prices && typeof data.prices === "object") {
+            referencePrices = data.prices;
+          }
+          if (data.usdToMyr && !isNaN(Number(data.usdToMyr))) {
+            portfolioSettings = { ...portfolioSettings, usdToMyrRate: Number(Number(data.usdToMyr).toFixed(4)) };
+            localStorage.setItem(PORTFOLIO_SETTINGS_KEY, JSON.stringify(portfolioSettings));
+          }
+          if (data.updatedAt) {
+            referencePricesUpdatedAt = data.updatedAt;
+            const d = new Date(data.updatedAt);
+            const label = isNaN(d.getTime())
+              ? data.updatedAt
+              : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            badgeEl.textContent = `Prices updated: ${label}`;
+            badgeEl.classList.remove("hidden");
+          }
+        }
+        statusEl.textContent = isManualRefresh ? "Reference prices updated" : "";
+        renderPortfolio();
+      } catch (err) {
+        if (isManualRefresh) {
+          statusEl.textContent = "Offline — using saved FX & manual prices";
+        }
+      } finally {
+        if (isManualRefresh) btn.disabled = false;
+      }
+    }
+
+    window.refreshReferencePrices = () => loadReferencePrices(true);
+
+    window.renderPortfolio = () => {
+      const rate = Number(portfolioSettings.usdToMyrRate) || 4.45;
+      document.getElementById("fxRateBadge").textContent = `USD/MYR: ${rate.toFixed(4)}`;
+
+      let moomooHoldingsDisp = 0;
+      let webullHoldingsDisp = 0;
+      let usTotalDisp = 0;
+      let myTotalDisp = 0;
+      let totalCostDisp = 0;
+      let totalMarketDisp = 0;
+
+      portfolioHoldings.forEach(h => {
+        const shares = Number(h.shares) || 0;
+        const currPrice = getEffectivePrice(h);
+        const avgCost = Number(h.avgCost) || 0;
+        const mvDisp = toDisplayCurrency(shares * currPrice, h.currency);
+        const costDisp = toDisplayCurrency(shares * avgCost, h.currency);
+        totalMarketDisp += mvDisp;
+        totalCostDisp += costDisp;
+        if (h.broker === "Moomoo") moomooHoldingsDisp += mvDisp;
+        else webullHoldingsDisp += mvDisp;
+        if (h.market === "US") usTotalDisp += mvDisp;
+        else myTotalDisp += mvDisp;
+      });
+
+      const moomooCashDisp = toDisplayCurrency(Number(portfolioSettings.cashMoomooMyr) || 0, "MYR") +
+                             toDisplayCurrency(Number(portfolioSettings.cashMoomooUsd) || 0, "USD");
+      const webullCashDisp = toDisplayCurrency(Number(portfolioSettings.cashWebullMyr) || 0, "MYR") +
+                             toDisplayCurrency(Number(portfolioSettings.cashWebullUsd) || 0, "USD");
+      const totalCashDisp = moomooCashDisp + webullCashDisp;
+
+      const moomooTotalDisp = moomooHoldingsDisp + moomooCashDisp;
+      const webullTotalDisp = webullHoldingsDisp + webullCashDisp;
+      const netWorthDisp = totalMarketDisp + totalCashDisp;
+      const otherCurr = portfolioDisplayCurrency === "MYR" ? "USD" : "MYR";
+      const netWorthOther = portfolioDisplayCurrency === "MYR" ? netWorthDisp / rate : netWorthDisp * rate;
+
+      const pnlDisp = totalMarketDisp - totalCostDisp;
+      const returnPct = totalCostDisp > 0 ? (pnlDisp / totalCostDisp) * 100 : 0;
+
+      document.getElementById("pfNetWorth").textContent = fmtMoney(netWorthDisp);
+      document.getElementById("pfNetWorthSub").textContent = `≈ ${fmtMoney(netWorthOther, otherCurr)} (incl. cash)`;
+
+      const pnlEl = document.getElementById("pfUnrealizedPnL");
+      pnlEl.textContent = `${pnlDisp >= 0 ? "+" : "−"}${fmtMoney(Math.abs(pnlDisp))}`;
+      pnlEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${pnlDisp >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+      const pctEl = document.getElementById("pfTotalReturnPct");
+      pctEl.textContent = `Return: ${returnPct >= 0 ? "+" : ""}${returnPct.toFixed(2)}%`;
+      pctEl.className = `text-xs mt-1 tabular-nums ${returnPct >= 0 ? "text-emerald-400/90" : "text-rose-400/90"}`;
+
+      document.getElementById("pfMoomooTotal").textContent = fmtMoney(moomooTotalDisp);
+      document.getElementById("pfWebullTotal").textContent = fmtMoney(webullTotalDisp);
+      document.getElementById("pfUsTotal").textContent = fmtMoney(usTotalDisp);
+      document.getElementById("pfMyTotal").textContent = fmtMoney(myTotalDisp);
+      document.getElementById("pfCashTotal").textContent = fmtMoney(totalCashDisp);
+
+      // Filtered holdings table
+      const filtered = portfolioHoldings.filter(h => {
+        if (portfolioFilter === "ALL") return true;
+        return h.broker === portfolioFilter || h.market === portfolioFilter;
+      });
+
+      const tbody = document.getElementById("holdingsTableBody");
+      const empty = document.getElementById("holdingsEmptyState");
+      if (filtered.length === 0) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+      } else {
+        empty.classList.add("hidden");
+        tbody.innerHTML = filtered.map(h => {
+          const shares = Number(h.shares) || 0;
+          const avgCost = Number(h.avgCost) || 0;
+          const currPrice = getEffectivePrice(h);
+          const mvNative = shares * currPrice;
+          const pnlNative = (currPrice - avgCost) * shares;
+          const pnlPct = avgCost > 0 ? ((currPrice - avgCost) / avgCost) * 100 : 0;
+          const mvDisp = toDisplayCurrency(mvNative, h.currency);
+          const isPos = pnlNative >= 0;
+          const currSym = h.currency === "USD" ? "$" : "RM ";
+          const brokerBadge = h.broker === "Moomoo"
+            ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+            : "bg-sky-500/15 text-sky-300 border-sky-500/30";
+          return `
+            <tr class="hover:bg-slate-800/50 transition">
+              <td class="py-3 px-4 whitespace-nowrap">
+                <div class="font-bold text-white">${escapeHtml(h.symbol)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(h.market)} · ${escapeHtml(h.currency)}</div>
+              </td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${brokerBadge}">${escapeHtml(h.broker)}</span>
+              </td>
+              <td class="py-3 px-4 text-right tabular-nums text-slate-200">${shares}</td>
+              <td class="py-3 px-4 text-right tabular-nums text-slate-400">${currSym}${avgCost.toFixed(2)}</td>
+              <td class="py-3 px-4 text-right">
+                <input type="number" step="any" min="0" value="${currPrice}"
+                  onchange="updateHoldingPriceInline('${h.id}', this.value)"
+                  title="Edit current price inline"
+                  class="w-20 text-right bg-slate-800 border border-slate-700 hover:border-amber-400/60 focus:border-amber-400 rounded-lg px-2 py-1 text-xs text-white tabular-nums focus:outline-none" />
+              </td>
+              <td class="py-3 px-4 text-right font-bold tabular-nums text-white whitespace-nowrap">${fmtMoney(mvDisp)}</td>
+              <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap ${isPos ? "text-emerald-400" : "text-rose-400"}">
+                <div class="font-semibold">${isPos ? "+" : "−"}${currSym}${Math.abs(pnlNative).toFixed(2)}</div>
+                <div class="text-[10px]">${isPos ? "+" : ""}${pnlPct.toFixed(2)}%</div>
+              </td>
+              <td class="py-3 px-4 text-center whitespace-nowrap">
+                <button type="button" onclick="openHoldingModal('${h.id}')" class="text-xs text-amber-300 hover:text-amber-200 mr-2">Edit</button>
+                <button type="button" onclick="deleteHolding('${h.id}')" class="text-xs text-slate-400 hover:text-rose-400">Del</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      updatePortfolioCharts(moomooTotalDisp, webullTotalDisp, usTotalDisp, myTotalDisp);
+    };
+
+    function updatePortfolioCharts(moomooTotal, webullTotal, usTotal, myTotal) {
+      const hasBroker = (moomooTotal + webullTotal) > 0;
+      if (brokerChartInstance) brokerChartInstance.destroy();
+      brokerChartInstance = new Chart(document.getElementById("brokerChart"), {
+        type: "doughnut",
+        data: {
+          labels: hasBroker ? ["Moomoo", "Webull"] : ["No Data"],
+          datasets: [{
+            data: hasBroker ? [moomooTotal, webullTotal] : [1],
+            backgroundColor: hasBroker ? ["#fbbf24", "#38bdf8"] : ["#334155"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "right", labels: { color: "#cbd5e1", boxWidth: 10, font: { size: 11 } } } },
+          cutout: "66%"
+        }
+      });
+
+      const hasMarket = (usTotal + myTotal) > 0;
+      if (marketChartInstance) marketChartInstance.destroy();
+      marketChartInstance = new Chart(document.getElementById("marketChart"), {
+        type: "doughnut",
+        data: {
+          labels: hasMarket ? ["US Market", "MY Market"] : ["No Data"],
+          datasets: [{
+            data: hasMarket ? [usTotal, myTotal] : [1],
+            backgroundColor: hasMarket ? ["#10b981", "#f59e0b"] : ["#334155"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "right", labels: { color: "#cbd5e1", boxWidth: 10, font: { size: 11 } } } },
+          cutout: "66%"
+        }
+      });
+    }
+
     document.getElementById("monthFilter").addEventListener("change", renderUI);
     renderShortcuts();
     initFirebaseFromStorage();
     renderUI();
+    renderPortfolio();
+    loadReferencePrices(false);
   </script>
 </body>
 </html>
