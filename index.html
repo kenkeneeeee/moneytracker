@@ -750,13 +750,31 @@
     let manageShortcutsMode = false;
 
     const DEFAULT_PORTFOLIO_SETTINGS = {
-      usdToMyrRate: 4.45,
-      cashMoomooMyr: 0,
+      usdToMyrRate: 4.1834,
+      cashMoomooMyr: 1475.00,
       cashMoomooUsd: 0,
       cashWebullMyr: 0,
       cashWebullUsd: 0
     };
-    let portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "[]");
+    const DEFAULT_PORTFOLIO_HOLDINGS = [
+      { id: "hd_moomoo_goog", broker: "Moomoo", market: "US", symbol: "GOOG", currency: "USD", shares: 1.2001, avgCost: 308.291, currentPrice: 278.61, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_voo", broker: "Moomoo", market: "US", symbol: "VOO", currency: "USD", shares: 0.3777, avgCost: 687.768, currentPrice: 670.7, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_avgo", broker: "Moomoo", market: "US", symbol: "AVGO", currency: "USD", shares: 0.5232, avgCost: 343.903, currentPrice: 391.05, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_tsm", broker: "Moomoo", market: "US", symbol: "TSM", currency: "USD", shares: 0.2601, avgCost: 384.314, currentPrice: 355.06, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_amat", broker: "Moomoo", market: "US", symbol: "AMAT", currency: "USD", shares: 0.209, avgCost: 480.191, currentPrice: 328.26, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_soxl", broker: "Moomoo", market: "US", symbol: "SOXL", currency: "USD", shares: 1.139, avgCost: 74.091, currentPrice: 45.27, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_rklb", broker: "Moomoo", market: "US", symbol: "RKLB", currency: "USD", shares: 0.8447, avgCost: 71.007, currentPrice: 59.93, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_qqqm", broker: "Moomoo", market: "US", symbol: "QQQM", currency: "USD", shares: 0.17, avgCost: 294.0, currentPrice: 279.05, updatedAt: 1766158620000 },
+      { id: "hd_moomoo_spmo", broker: "Moomoo", market: "US", symbol: "SPMO", currency: "USD", shares: 0.3311, avgCost: 151.012, currentPrice: 129.59, updatedAt: 1766158620000 },
+      { id: "hd_webull_iaum", broker: "Webull", market: "US", symbol: "IAUM", currency: "USD", shares: 2, avgCost: 37.69, currentPrice: 36.46, updatedAt: 1766158620000 },
+      { id: "hd_webull_aapl", broker: "Webull", market: "US", symbol: "AAPL", currency: "USD", shares: 0.2, avgCost: 326.161, currentPrice: 338.6, updatedAt: 1766158620000 },
+      { id: "hd_webull_voo", broker: "Webull", market: "US", symbol: "VOO", currency: "USD", shares: 0.1, avgCost: 646.055, currentPrice: 671.88, updatedAt: 1766158620000 },
+      { id: "hd_webull_skhy", broker: "Webull", market: "US", symbol: "SKHY", currency: "USD", shares: 0.5, avgCost: 130.082, currentPrice: 132.0, updatedAt: 1766158620000 },
+      { id: "hd_webull_vs", broker: "Webull", market: "MY", symbol: "VS", currency: "MYR", shares: 800, avgCost: 0.253, currentPrice: 0.185, updatedAt: 1766158620000 },
+      { id: "hd_webull_kopi", broker: "Webull", market: "MY", symbol: "KOPI", currency: "MYR", shares: 100, avgCost: 0.865, currentPrice: 0.99, updatedAt: 1766158620000 },
+      { id: "hd_webull_zetrix", broker: "Webull", market: "MY", symbol: "ZETRIX", currency: "MYR", shares: 100, avgCost: 0.365, currentPrice: 0.035, updatedAt: 1766158620000 }
+    ];
+    let portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "null") || DEFAULT_PORTFOLIO_HOLDINGS;
     let portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...JSON.parse(localStorage.getItem(PORTFOLIO_SETTINGS_KEY) || "{}") };
     let referencePrices = {};
     let referencePricesUpdatedAt = null;
@@ -900,7 +918,7 @@
             if (unsubscribePortfolioSettings) unsubscribePortfolioSettings();
             transactions = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
             shortcuts = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "null") || DEFAULT_SHORTCUTS;
-            portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "[]");
+            portfolioHoldings = JSON.parse(localStorage.getItem(PORTFOLIO_KEY) || "null") || DEFAULT_PORTFOLIO_HOLDINGS;
             portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...JSON.parse(localStorage.getItem(PORTFOLIO_SETTINGS_KEY) || "{}") };
             renderShortcuts();
             renderUI();

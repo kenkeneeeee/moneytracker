@@ -26,18 +26,23 @@ FX_TICKER = "MYR=X"
 
 # US stocks & ETFs (symbol -> yfinance ticker)
 US_TICKERS = {
-    "VOO": "VOO",
-    "QQQM": "QQQM",
-    "SPMO": "SPMO",
-    "GOOG": "GOOG",
+    "AAPL": "AAPL",
+    "AMAT": "AMAT",
     "AVGO": "AVGO",
-    "NVDA": "NVDA",
+    "GOOG": "GOOG",
+    "IAUM": "IAUM",
+    "QQQM": "QQQM",
+    "RKLB": "RKLB",
+    "SKHY": "SKHY",
+    "SOXL": "SOXL",
+    "SPMO": "SPMO",
+    "TSM": "TSM",
+    "VOO": "VOO",
 }
 
 # Malaysian stocks on Bursa Malaysia (clean symbol -> .KL ticker)
 MY_TICKERS = {
-    "PBBANK": "1295.KL",
-    "KOPI": "5336.KL",
+    "KOPI": "0338.KL",
     "VS": "6963.KL",
     "ZETRIX": "0138.KL",
 }
