@@ -1,11 +1,11 @@
-const CACHE_NAME = 'money-tracker-pwa-v14';
+const CACHE_NAME = 'money-tracker-pwa-v15';
 const APP_SHELL = [
   './',
   './index.html',
-  './manifest.json',
+  './manifest.json?v=2',
   './logo.png',
-  './icon-192.png',
-  './icon-512.png'
+  './icon-192.png?v=2',
+  './icon-512.png?v=2'
 ];
 
 // Install: Cache core local app shell
@@ -16,7 +16,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate: Clean up outdated caches
+// Activate: Clean up ALL outdated caches immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -26,8 +26,8 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: Bypass Firebase/Google APIs so Firestore handles its own IndexedDB sync;
-// Use Stale-While-Revalidate for local app shell & CDN assets
+// Fetch: Bypass Firebase/Google APIs;
+// Use Network-First for HTML, manifest.json, and prices.json so updates & icons never stay stale.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -41,18 +41,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first strategy for prices.json so fresh quotes always show when online
-  if (url.pathname.endsWith('/prices.json') || url.pathname === '/prices.json') {
+  const isFreshResource =
+    url.pathname.endsWith('/prices.json') ||
+    url.pathname.endsWith('/manifest.json') ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/') ||
+    event.request.mode === 'navigate';
+
+  if (isFreshResource) {
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./prices.json', clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return networkResponse;
         })
-        .catch(() => caches.match('./prices.json'))
+        .catch(() => caches.match(event.request))
     );
     return;
   }

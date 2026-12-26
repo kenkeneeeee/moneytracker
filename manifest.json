@@ -1,8 +1,9 @@
 {
-  "name": "Money Tracker — Personal Income, Expense & Portfolio",
+  "id": "./index.html?app=money-tracker-v2",
+  "name": "Money Tracker",
   "short_name": "Money Tracker",
   "description": "Offline-first personal income, expense & portfolio tracker with quick shortcuts, Google Sign-In, and Firebase Firestore sync.",
-  "start_url": "./index.html",
+  "start_url": "./index.html?v=2",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -10,16 +11,28 @@
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
