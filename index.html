@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="MyRinggit" />
-  <title>MyRinggit — Personal Income, Expense & Cloud Sync PWA</title>
+  <meta name="apple-mobile-web-app-title" content="Money Tracker" />
+  <title>Money Tracker — Personal Income, Expense &amp; Portfolio PWA</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -28,12 +28,10 @@
   <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center font-extrabold text-slate-950 text-lg shadow-sm">
-          RM
-        </div>
+        <img src="./logo.png" alt="Money Tracker" class="w-9 h-9 rounded-xl object-cover shadow-sm ring-1 ring-amber-400/40 shrink-0" />
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="font-bold text-lg tracking-tight leading-none">MyRinggit</h1>
+            <h1 class="font-bold text-lg tracking-tight leading-none">Money Tracker</h1>
             <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
               <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
               <span id="syncText">Local Mode</span>
@@ -1769,11 +1767,11 @@
         Number(t.amount).toFixed(2)
       ]);
       const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
-      downloadBlob(csv, `MyRinggit_Ledger_${yyyy}-${mm}.csv`, "text/csv");
+      downloadBlob(csv, `MoneyTracker_Ledger_${yyyy}-${mm}.csv`, "text/csv");
     };
 
     window.exportJSON = () => {
-      downloadBlob(JSON.stringify({ transactions, shortcuts }, null, 2), `MyRinggit_Backup_${yyyy}-${mm}.json`, "application/json");
+      downloadBlob(JSON.stringify({ transactions, shortcuts }, null, 2), `MoneyTracker_Backup_${yyyy}-${mm}.json`, "application/json");
     };
 
     window.importJSON = async (e) => {

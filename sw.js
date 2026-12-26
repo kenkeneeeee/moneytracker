@@ -1,9 +1,11 @@
-const CACHE_NAME = 'myringgit-pwa-v13';
+const CACHE_NAME = 'money-tracker-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './logo.png',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 // Install: Cache core local app shell
