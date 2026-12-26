@@ -363,38 +363,54 @@
 
         <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Unrealized P&amp;L</p>
-          <p id="pfUnrealizedPnL" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">RM 0.00</p>
+          <p id="pfUnrealizedPnL" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">USD 0.00</p>
+          <p id="pfUnrealizedPnLSub" class="text-xs text-slate-400 mt-0.5 tabular-nums">RM 0.00</p>
           <p id="pfTotalReturnPct" class="text-xs text-slate-400 mt-1 tabular-nums">Return: 0.00%</p>
         </div>
 
         <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">By Broker (Total)</p>
-          <div class="mt-2 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Moomoo</span>
-              <span id="pfMoomooTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+          <div class="mt-2 space-y-2 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slate-300 flex items-center gap-1.5 pt-0.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Moomoo</span>
+              <div class="text-right tabular-nums">
+                <div id="pfMoomooTotal" class="font-bold text-white">USD 0.00</div>
+                <div id="pfMoomooTotalSub" class="text-[11px] text-slate-400">RM 0.00</div>
+              </div>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-slate-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Webull</span>
-              <span id="pfWebullTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slate-300 flex items-center gap-1.5 pt-0.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Webull</span>
+              <div class="text-right tabular-nums">
+                <div id="pfWebullTotal" class="font-bold text-white">USD 0.00</div>
+                <div id="pfWebullTotalSub" class="text-[11px] text-slate-400">RM 0.00</div>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Market &amp; Cash</p>
-          <div class="mt-2 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-300">US Equities</span>
-              <span id="pfUsTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+          <div class="mt-2 space-y-2 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slate-300 pt-0.5">US Equities</span>
+              <div class="text-right tabular-nums">
+                <div id="pfUsTotal" class="font-bold text-white">USD 0.00</div>
+                <div id="pfUsTotalSub" class="text-[11px] text-slate-400">RM 0.00</div>
+              </div>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-slate-300">MY Equities</span>
-              <span id="pfMyTotal" class="font-bold text-white tabular-nums">RM 0.00</span>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-slate-300 pt-0.5">MY Equities</span>
+              <div class="text-right tabular-nums">
+                <div id="pfMyTotal" class="font-bold text-white">USD 0.00</div>
+                <div id="pfMyTotalSub" class="text-[11px] text-slate-400">RM 0.00</div>
+              </div>
             </div>
-            <div class="flex items-center justify-between pt-1 border-t border-slate-800">
-              <span class="text-amber-300/90">Total Cash</span>
-              <span id="pfCashTotal" class="font-bold text-amber-300 tabular-nums">RM 0.00</span>
+            <div class="flex items-start justify-between gap-2 pt-1.5 border-t border-slate-800">
+              <span class="text-amber-300/90 pt-0.5">Total Cash</span>
+              <div class="text-right tabular-nums">
+                <div id="pfCashTotal" class="font-bold text-amber-300">USD 0.00</div>
+                <div id="pfCashTotalSub" class="text-[11px] text-amber-200/70">RM 0.00</div>
+              </div>
             </div>
           </div>
         </div>
@@ -1932,22 +1948,38 @@
       const pnlDisp = totalMarketDisp - totalCostDisp;
       const returnPct = totalCostDisp > 0 ? (pnlDisp / totalCostDisp) * 100 : 0;
 
-      document.getElementById("pfNetWorth").textContent = fmtMoney(netWorthDisp);
-      document.getElementById("pfNetWorthSub").textContent = `≈ ${fmtMoney(netWorthOther, otherCurr)} (incl. cash)`;
+      const toPair = (dispVal) => {
+        const usd = portfolioDisplayCurrency === "USD" ? dispVal : dispVal / rate;
+        const myr = portfolioDisplayCurrency === "MYR" ? dispVal : dispVal * rate;
+        return { usd, myr };
+      };
+      const setDualText = (mainId, subId, dispVal, signed = false) => {
+        const { usd, myr } = toPair(dispVal);
+        const sign = signed ? (dispVal >= 0 ? "+" : "−") : "";
+        document.getElementById(mainId).textContent = `${sign}${fmtMoney(Math.abs(usd), "USD")}`;
+        document.getElementById(subId).textContent = `${sign}${fmtMoney(Math.abs(myr), "MYR")}`;
+      };
+
+      const netWorthPair = toPair(netWorthDisp);
+      document.getElementById("pfNetWorth").textContent = fmtMoney(netWorthPair.usd, "USD");
+      document.getElementById("pfNetWorthSub").textContent = `≈ ${fmtMoney(netWorthPair.myr, "MYR")} (incl. cash)`;
 
       const pnlEl = document.getElementById("pfUnrealizedPnL");
-      pnlEl.textContent = `${pnlDisp >= 0 ? "+" : "−"}${fmtMoney(Math.abs(pnlDisp))}`;
+      const pnlPair = toPair(pnlDisp);
+      const pnlSign = pnlDisp >= 0 ? "+" : "−";
+      pnlEl.textContent = `${pnlSign}${fmtMoney(Math.abs(pnlPair.usd), "USD")}`;
       pnlEl.className = `text-2xl font-extrabold mt-1 tabular-nums ${pnlDisp >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("pfUnrealizedPnLSub").textContent = `${pnlSign}${fmtMoney(Math.abs(pnlPair.myr), "MYR")}`;
 
       const pctEl = document.getElementById("pfTotalReturnPct");
       pctEl.textContent = `Return: ${returnPct >= 0 ? "+" : ""}${returnPct.toFixed(2)}%`;
       pctEl.className = `text-xs mt-1 tabular-nums ${returnPct >= 0 ? "text-emerald-400/90" : "text-rose-400/90"}`;
 
-      document.getElementById("pfMoomooTotal").textContent = fmtMoney(moomooTotalDisp);
-      document.getElementById("pfWebullTotal").textContent = fmtMoney(webullTotalDisp);
-      document.getElementById("pfUsTotal").textContent = fmtMoney(usTotalDisp);
-      document.getElementById("pfMyTotal").textContent = fmtMoney(myTotalDisp);
-      document.getElementById("pfCashTotal").textContent = fmtMoney(totalCashDisp);
+      setDualText("pfMoomooTotal", "pfMoomooTotalSub", moomooTotalDisp);
+      setDualText("pfWebullTotal", "pfWebullTotalSub", webullTotalDisp);
+      setDualText("pfUsTotal", "pfUsTotalSub", usTotalDisp);
+      setDualText("pfMyTotal", "pfMyTotalSub", myTotalDisp);
+      setDualText("pfCashTotal", "pfCashTotalSub", totalCashDisp);
 
       // Filtered holdings table
       const filtered = portfolioHoldings.filter(h => {
@@ -1969,10 +2001,15 @@
           const mvNative = shares * currPrice;
           const pnlNative = (currPrice - avgCost) * shares;
           const pnlPct = avgCost > 0 ? ((currPrice - avgCost) / avgCost) * 100 : 0;
+          const avgCostUsd = h.currency === "USD" ? avgCost : avgCost / rate;
+          const avgCostMyr = h.currency === "MYR" ? avgCost : avgCost * rate;
+          const currPriceUsd = h.currency === "USD" ? currPrice : currPrice / rate;
+          const currPriceMyr = h.currency === "MYR" ? currPrice : currPrice * rate;
           const mvUsd = h.currency === "USD" ? mvNative : mvNative / rate;
           const mvMyr = h.currency === "MYR" ? mvNative : mvNative * rate;
+          const pnlUsd = h.currency === "USD" ? pnlNative : pnlNative / rate;
+          const pnlMyr = h.currency === "MYR" ? pnlNative : pnlNative * rate;
           const isPos = pnlNative >= 0;
-          const currSym = h.currency === "USD" ? "$" : "RM ";
           const brokerBadge = h.broker === "Moomoo"
             ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
             : "bg-sky-500/15 text-sky-300 border-sky-500/30";
@@ -1986,19 +2023,24 @@
                 <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${brokerBadge}">${escapeHtml(h.broker)}</span>
               </td>
               <td class="py-3 px-4 text-right tabular-nums text-slate-200">${shares}</td>
-              <td class="py-3 px-4 text-right tabular-nums text-slate-400">${currSym}${avgCost.toFixed(2)}</td>
-              <td class="py-3 px-4 text-right">
+              <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+                <div class="text-slate-200">${fmtMoney(avgCostUsd, "USD")}</div>
+                <div class="text-[11px] text-slate-400">${fmtMoney(avgCostMyr, "MYR")}</div>
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
                 <input type="number" step="any" min="0" value="${currPrice}"
                   onchange="updateHoldingPriceInline('${h.id}', this.value)"
                   title="Edit current price inline"
                   class="w-20 text-right bg-slate-800 border border-slate-700 hover:border-amber-400/60 focus:border-amber-400 rounded-lg px-2 py-1 text-xs text-white tabular-nums focus:outline-none" />
+                <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${fmtMoney(currPriceUsd, "USD")} · ${fmtMoney(currPriceMyr, "MYR")}</div>
               </td>
               <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
                 <div class="font-bold text-white">${fmtMoney(mvUsd, "USD")}</div>
                 <div class="text-[11px] text-slate-400">${fmtMoney(mvMyr, "MYR")}</div>
               </td>
               <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap ${isPos ? "text-emerald-400" : "text-rose-400"}">
-                <div class="font-semibold">${isPos ? "+" : "−"}${currSym}${Math.abs(pnlNative).toFixed(2)}</div>
+                <div class="font-semibold">${isPos ? "+" : "−"}${fmtMoney(Math.abs(pnlUsd), "USD")}</div>
+                <div class="text-[11px] opacity-85">${isPos ? "+" : "−"}${fmtMoney(Math.abs(pnlMyr), "MYR")}</div>
                 <div class="text-[10px]">${isPos ? "+" : ""}${pnlPct.toFixed(2)}%</div>
               </td>
               <td class="py-3 px-4 text-center whitespace-nowrap">
@@ -2025,7 +2067,9 @@
       };
       const makeLegendLabel = (name, val, total) => {
         const pct = total > 0 ? ((val / total) * 100).toFixed(1) : "0.0";
-        return `${name} (${fmtMoney(val)} · ${pct}%)`;
+        const usdVal = portfolioDisplayCurrency === "USD" ? val : val / rate;
+        const myrVal = portfolioDisplayCurrency === "MYR" ? val : val * rate;
+        return `${name} (${fmtMoney(usdVal, "USD")} · ${fmtMoney(myrVal, "MYR")} · ${pct}%)`;
       };
 
       const brokerSum = moomooTotal + webullTotal;
