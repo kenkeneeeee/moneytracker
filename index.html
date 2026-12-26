@@ -1969,7 +1969,8 @@
           const mvNative = shares * currPrice;
           const pnlNative = (currPrice - avgCost) * shares;
           const pnlPct = avgCost > 0 ? ((currPrice - avgCost) / avgCost) * 100 : 0;
-          const mvDisp = toDisplayCurrency(mvNative, h.currency);
+          const mvUsd = h.currency === "USD" ? mvNative : mvNative / rate;
+          const mvMyr = h.currency === "MYR" ? mvNative : mvNative * rate;
           const isPos = pnlNative >= 0;
           const currSym = h.currency === "USD" ? "$" : "RM ";
           const brokerBadge = h.broker === "Moomoo"
@@ -1992,7 +1993,10 @@
                   title="Edit current price inline"
                   class="w-20 text-right bg-slate-800 border border-slate-700 hover:border-amber-400/60 focus:border-amber-400 rounded-lg px-2 py-1 text-xs text-white tabular-nums focus:outline-none" />
               </td>
-              <td class="py-3 px-4 text-right font-bold tabular-nums text-white whitespace-nowrap">${fmtMoney(mvDisp)}</td>
+              <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap">
+                <div class="font-bold text-white">${fmtMoney(mvUsd, "USD")}</div>
+                <div class="text-[11px] text-slate-400">${fmtMoney(mvMyr, "MYR")}</div>
+              </td>
               <td class="py-3 px-4 text-right tabular-nums whitespace-nowrap ${isPos ? "text-emerald-400" : "text-rose-400"}">
                 <div class="font-semibold">${isPos ? "+" : "−"}${currSym}${Math.abs(pnlNative).toFixed(2)}</div>
                 <div class="text-[10px]">${isPos ? "+" : ""}${pnlPct.toFixed(2)}%</div>
