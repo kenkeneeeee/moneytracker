@@ -1154,6 +1154,7 @@
 
       const total = walletAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
       totalEl.textContent = `Total: RM ${total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      syncChannelDropdowns();
 
       grid.innerHTML = walletAccounts.map(acc => {
         const badgeCls = acc.type === "eWallet"
@@ -1261,6 +1262,57 @@
       renderAccountsModalList();
     };
 
+    function findMatchingWalletAccount(method) {
+      const m = String(method || "").trim().toLowerCase();
+      if (!m) return null;
+      const exact = walletAccounts.find(a => String(a.name || "").trim().toLowerCase() === m);
+      if (exact) return exact;
+      if (m.includes("tng")) {
+        return walletAccounts.find(a => String(a.name || "").toLowerCase().includes("tng")) ||
+               walletAccounts.find(a => a.type === "eWallet") || null;
+      }
+      if (m.includes("bank") || m.includes("duitnow")) {
+        return walletAccounts.find(a => String(a.name || "").toLowerCase().includes("bank")) ||
+               walletAccounts.find(a => a.type === "Bank") || null;
+      }
+      if (m.includes("cash")) {
+        return walletAccounts.find(a => a.type === "Cash") || null;
+      }
+      return null;
+    }
+
+    async function applyTransactionToWallet(item, sign = 1) {
+      if (!item) return;
+      const acc = findMatchingWalletAccount(item.method);
+      if (!acc) return;
+      const amt = Number(item.amount) || 0;
+      if (amt <= 0) return;
+      const isIncome = item.type === "income";
+      const delta = (isIncome ? amt : -amt) * sign;
+      acc.balance = Number((Number(acc.balance || 0) + delta).toFixed(2));
+      const verb = sign > 0 ? "Updated" : "Reverted";
+      await persistWallets(`${verb} ${acc.name}`);
+    }
+
+    function syncChannelDropdowns() {
+      const baseOptions = ["DuitNow / Bank", "GrabPay", "Debit / Credit Card", "Cash"];
+      const accNames = walletAccounts.map(a => a.name).filter(Boolean);
+      const merged = [...accNames];
+      baseOptions.forEach(opt => {
+        if (!merged.some(x => x.toLowerCase() === opt.toLowerCase())) {
+          merged.push(opt);
+        }
+      });
+
+      ["methodInput", "scMethodInput"].forEach(elId => {
+        const sel = document.getElementById(elId);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = merged.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+        if (prev && merged.includes(prev)) sel.value = prev;
+      });
+    }
+
     window.deleteWalletAccount = async (id) => {
       const acc = walletAccounts.find(a => a.id === id);
       if (!acc) return;
@@ -1353,6 +1405,7 @@
           localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
           renderUI();
         }
+        await applyTransactionToWallet(item, 1);
       } else {
         setFormType(sc.type || "expense");
         document.getElementById("descInput").value = sc.desc;
@@ -1537,9 +1590,11 @@
         localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
         renderUI();
       }
+      await applyTransactionToWallet(item, 1);
     };
 
     window.deleteTransaction = async (id) => {
+      const target = transactions.find(t => t.id === id);
       if (currentUser && db) {
         await deleteDoc(doc(db, "users", currentUser.uid, "expenses", id));
       } else {
@@ -1547,6 +1602,7 @@
         localStorage.setItem(LOCAL_KEY, JSON.stringify(transactions));
         renderUI();
       }
+      if (target) await applyTransactionToWallet(target, -1);
     };
 
     window.editBudget = () => {
