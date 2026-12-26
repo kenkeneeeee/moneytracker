@@ -614,7 +614,7 @@
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeHoldingModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Save Holding</button>
+          <button type="submit" id="saveHoldingBtn" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 text-xs font-bold">Save Holding</button>
         </div>
       </form>
     </div>
@@ -984,22 +984,44 @@
       });
 
       const pfCol = collection(db, "users", uid, "portfolio_holdings");
-      unsubscribePortfolio = onSnapshot(pfCol, (snapshot) => {
-        const list = [];
-        snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
-        portfolioHoldings = list;
-        localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
-        renderPortfolio();
-      });
+      unsubscribePortfolio = onSnapshot(
+        pfCol,
+        (snapshot) => {
+          if (!snapshot.empty) {
+            const list = [];
+            snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+            portfolioHoldings = list;
+            localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+            renderPortfolio();
+          }
+        },
+        (err) => {
+          console.error("Portfolio holdings sync error:", err);
+          const statusEl = document.getElementById("portfolioSyncStatus");
+          if (statusEl) {
+            statusEl.textContent = `Sync error (${err.code || "error"}): using local data`;
+          }
+        }
+      );
 
       const pfSetRef = doc(db, "users", uid, "settings", "portfolio");
-      unsubscribePortfolioSettings = onSnapshot(pfSetRef, (docSnap) => {
-        if (docSnap.exists()) {
-          portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...docSnap.data() };
-          localStorage.setItem(PORTFOLIO_SETTINGS_KEY, JSON.stringify(portfolioSettings));
-          renderPortfolio();
+      unsubscribePortfolioSettings = onSnapshot(
+        pfSetRef,
+        (docSnap) => {
+          if (docSnap.exists()) {
+            portfolioSettings = { ...DEFAULT_PORTFOLIO_SETTINGS, ...docSnap.data() };
+            localStorage.setItem(PORTFOLIO_SETTINGS_KEY, JSON.stringify(portfolioSettings));
+            renderPortfolio();
+          }
+        },
+        (err) => {
+          console.error("Portfolio settings sync error:", err);
+          const statusEl = document.getElementById("portfolioSyncStatus");
+          if (statusEl) {
+            statusEl.textContent = `Settings sync error (${err.code || "error"})`;
+          }
         }
-      });
+      );
     }
 
     // Quick Shortcuts Rendering & Actions
@@ -1658,6 +1680,14 @@
 
     window.handleSaveHolding = async (e) => {
       e.preventDefault();
+      const statusEl = document.getElementById("portfolioSyncStatus");
+      const submitBtn = document.getElementById("saveHoldingBtn");
+      const origBtnText = submitBtn ? submitBtn.textContent : "Save Holding";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+      }
+
       const editId = document.getElementById("editHoldingId").value;
       const id = editId || ("hd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6));
       const holding = {
@@ -1671,25 +1701,72 @@
         updatedAt: Date.now()
       };
 
-      if (currentUser && db) {
-        await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), holding);
-      } else {
-        const idx = portfolioHoldings.findIndex(x => x.id === id);
-        if (idx >= 0) portfolioHoldings[idx] = { id, ...holding };
-        else portfolioHoldings.push({ id, ...holding });
+      // Snapshot for rollback if Firestore rejects the write
+      const prevHoldings = portfolioHoldings.map(x => ({ ...x }));
+
+      // Optimistic local update
+      const idx = portfolioHoldings.findIndex(x => x.id === id);
+      if (idx >= 0) portfolioHoldings[idx] = { id, ...holding };
+      else portfolioHoldings.push({ id, ...holding });
+      localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+      renderPortfolio();
+      closeHoldingModal();
+
+      try {
+        if (currentUser && db) {
+          if (statusEl) statusEl.textContent = `Saving ${holding.symbol} to cloud...`;
+          await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), holding);
+          if (statusEl) statusEl.textContent = `Saved ${holding.symbol} to cloud`;
+        } else {
+          if (statusEl) statusEl.textContent = `Saved ${holding.symbol} locally`;
+        }
+      } catch (err) {
+        console.error("Failed to save holding:", err);
+        // Roll back optimistic update
+        portfolioHoldings = prevHoldings;
         localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
         renderPortfolio();
+        const reason = err.code || err.message || "Unknown error";
+        if (statusEl) statusEl.textContent = `Save failed (${reason})`;
+        alert(`Could not save ${holding.symbol} to Firestore (${reason}). Your changes were rolled back.`);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origBtnText;
+        }
       }
-      closeHoldingModal();
     };
 
     window.deleteHolding = async (id) => {
-      if (currentUser && db) {
-        await deleteDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id));
-      } else {
-        portfolioHoldings = portfolioHoldings.filter(x => x.id !== id);
+      const target = portfolioHoldings.find(x => x.id === id);
+      if (!target) return;
+      if (!confirm(`Delete ${target.symbol} (${target.broker}) from your portfolio?`)) return;
+
+      const statusEl = document.getElementById("portfolioSyncStatus");
+      const prevHoldings = portfolioHoldings.map(x => ({ ...x }));
+
+      // Optimistic local delete
+      portfolioHoldings = portfolioHoldings.filter(x => x.id !== id);
+      localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+      renderPortfolio();
+
+      try {
+        if (currentUser && db) {
+          if (statusEl) statusEl.textContent = `Deleting ${target.symbol} from cloud...`;
+          await deleteDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id));
+          if (statusEl) statusEl.textContent = `Deleted ${target.symbol}`;
+        } else {
+          if (statusEl) statusEl.textContent = `Deleted ${target.symbol} locally`;
+        }
+      } catch (err) {
+        console.error("Failed to delete holding:", err);
+        // Roll back optimistic delete
+        portfolioHoldings = prevHoldings;
         localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
         renderPortfolio();
+        const reason = err.code || err.message || "Unknown error";
+        if (statusEl) statusEl.textContent = `Delete failed (${reason})`;
+        alert(`Could not delete ${target.symbol} from Firestore (${reason}). The holding was restored.`);
       }
     };
 
@@ -1698,15 +1775,34 @@
       if (isNaN(newPrice) || newPrice < 0) return;
       const h = portfolioHoldings.find(x => x.id === id);
       if (!h || h.currentPrice === newPrice) return;
+
+      const statusEl = document.getElementById("portfolioSyncStatus");
+      const prevHoldings = portfolioHoldings.map(x => ({ ...x }));
       const updated = { ...h, currentPrice: newPrice, updatedAt: Date.now() };
       delete updated.id;
-      if (currentUser && db) {
-        await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), updated);
-      } else {
-        h.currentPrice = newPrice;
-        h.updatedAt = updated.updatedAt;
+
+      // Optimistic local update
+      h.currentPrice = newPrice;
+      h.updatedAt = updated.updatedAt;
+      localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
+      renderPortfolio();
+
+      try {
+        if (currentUser && db) {
+          if (statusEl) statusEl.textContent = `Updating ${h.symbol} price...`;
+          await setDoc(doc(db, "users", currentUser.uid, "portfolio_holdings", id), updated);
+          if (statusEl) statusEl.textContent = `Updated ${h.symbol} price`;
+        } else {
+          if (statusEl) statusEl.textContent = `Updated ${h.symbol} price locally`;
+        }
+      } catch (err) {
+        console.error("Failed to update holding price:", err);
+        portfolioHoldings = prevHoldings;
         localStorage.setItem(PORTFOLIO_KEY, JSON.stringify(portfolioHoldings));
         renderPortfolio();
+        const reason = err.code || err.message || "Unknown error";
+        if (statusEl) statusEl.textContent = `Price update failed (${reason})`;
+        alert(`Could not update ${h.symbol} price in Firestore (${reason}). Reverted to previous value.`);
       }
     };
 
